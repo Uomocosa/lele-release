@@ -51,7 +51,7 @@ members = ["."]
 # LELECORE014 · Every `#[atomic_delegates]` shell has a body at `__methods__/<type>/<method>.rs` with…
 [workspace.rules.lint.methods_layout]
 
-# LELECORE015 · No comments in `src/` or `__methods__/`, except `///` doc comments in `constants.rs` and a final…
+# LELECORE015 · No comments in `src/` or `__methods__/`, except `///` doc comments in `constants.rs` and under a…
 [workspace.rules.lint.no_comments]
 
 # LELECORE016 · A `pub`/`pub(crate)` top-level `fn` in `src/` must be a method of a type: its owner is the first…
@@ -141,6 +141,18 @@ members = ["."]
 # LELE044 · A `[[lele.project.flat_dir]]` dir holds only files, no subdirectories.
 [workspace.rules.lint.flat_dir]
 
+# LELE045 · Files under a `no_tests` folder hold no `#[cfg(test)]` or `#[test]`.
+[workspace.rules.lint.no_tests]
+
+# LELE046 · Every `pub`/`pub(crate)` struct, enum, trait, type alias and const under a `docs` folder has a…
+[workspace.rules.lint.docs]
+
+# LELE047 · `Cargo.toml` workspace dependencies are all listed in the crate's `depends_on`, and every…
+[workspace.rules.lint.dependency_allowlist]
+
+# LELE048 · A type whose only user (workspace-wide) is one same-crate type lives in that user's file; a…
+[workspace.rules.lint.companion_colocation]
+
 # LELETEST001 · No `#[cfg(test)]` inside `__basic__/` containers.
 [workspace.rules.lint.no_dunder_tests]
 
@@ -214,7 +226,7 @@ workspace = true
 [rules.lint.methods_layout]
 workspace = true
 
-# LELECORE015 · No comments in `src/` or `__methods__/`, except `///` doc comments in `constants.rs` and a final…
+# LELECORE015 · No comments in `src/` or `__methods__/`, except `///` doc comments in `constants.rs` and under a…
 [rules.lint.no_comments]
 workspace = true
 

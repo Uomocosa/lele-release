@@ -1,9 +1,6 @@
 # CRITICAL (agents): never change this file unless the user asked for that change in this
-# conversation. A lint error is fixed in the code, not here. Workspace layout: the root
-# `lele.toml` holds the shared workspace.rules tables; each member crate's own `lele.toml`
-# holds `[package]` plus per-rule entries (`workspace = true` inherits the shared table)
-# and that crate's facts. A rule runs only if its table is listed; `lele-lint --check`
-# validates this file.
+# conversation. A lint error is fixed in the code, not here.
+# A rule runs only if its table is listed; `lele-lint --check` validates this file.
 
 [workspace]
 
@@ -165,8 +162,6 @@ members = ["."]
 # LELETEST006 · `src/testing/` holds only `mod.rs`, `__basic__/` and the four roles `__app__/`, `__queries__/`,…
 [workspace.rules.lint.testing_layout]
 [package]
-
-inherit_all = false
 
 depends_on = []
 

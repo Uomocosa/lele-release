@@ -114,7 +114,7 @@ members = ["."]
 # LELE032 · Method shells (empty bodies) are declared in one `#[atomic_delegates]` impl block per…
 [workspace.rules.lint.delegate_macro]
 
-# LELE033 · A `[[lele.project.boundary]]` folder may not use any path from its `cannot_use` list.
+# LELE033 · A `[[boundary]]` folder may not use any path from its `cannot_use` list.
 [workspace.rules.lint.boundary_imports]
 
 # LELE036 · An associated fn that builds `Self` (or `Result<Self, _>`) from exactly one argument is a…
@@ -132,10 +132,10 @@ members = ["."]
 # LELE042 · Every `impl Trait for Type` in `src/` lives in the file that defines `Type` when `Type` is a crate…
 [workspace.rules.lint.trait_impl_co_location]
 
-# LELE043 · A trait method listed in `[[lele.project.inline_trait_methods]]` (trait path plus method names,…
+# LELE043 · A trait method listed in `[[inline_trait_methods]]` (trait path plus method names, with a reason)…
 [workspace.rules.lint.inline_trait_methods]
 
-# LELE044 · A `[[lele.project.flat_dir]]` dir holds only files, no subdirectories.
+# LELE044 · A `[[flat_dir]]` dir holds only files, no subdirectories.
 [workspace.rules.lint.flat_dir]
 
 # LELE045 · Files under a `no_tests` folder hold no `#[cfg(test)]` or `#[test]`.
@@ -309,7 +309,7 @@ workspace = true
 [rules.lint.delegate_macro]
 workspace = true
 
-# LELE033 · A `[[lele.project.boundary]]` folder may not use any path from its `cannot_use` list.
+# LELE033 · A `[[boundary]]` folder may not use any path from its `cannot_use` list.
 [rules.lint.boundary_imports]
 workspace = true
 
@@ -333,11 +333,11 @@ workspace = true
 [rules.lint.trait_impl_co_location]
 workspace = true
 
-# LELE043 · A trait method listed in `[[lele.project.inline_trait_methods]]` (trait path plus method names,…
+# LELE043 · A trait method listed in `[[inline_trait_methods]]` (trait path plus method names, with a reason)…
 [rules.lint.inline_trait_methods]
 workspace = true
 
-# LELE044 · A `[[lele.project.flat_dir]]` dir holds only files, no subdirectories.
+# LELE044 · A `[[flat_dir]]` dir holds only files, no subdirectories.
 [rules.lint.flat_dir]
 workspace = true
 

@@ -15,7 +15,7 @@ pub use fleet::Fleet;
 pub mod git;
 pub use git::Git;
 
-#[path = "../__methods__/mod.rs"]
+#[path = "../mtds/mod.rs"]
 mod methods;
 
 pub mod repo;

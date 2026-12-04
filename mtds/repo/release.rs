@@ -41,7 +41,7 @@ mod tests {
             let child = Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
-                    "methods::repo::release::tests::test_usage",
+                    "mtds::repo::release::tests::test_usage",
                     "--nocapture",
                 ])
                 .env(CHILD_MARKER, &dir)

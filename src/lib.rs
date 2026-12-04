@@ -16,7 +16,7 @@ pub mod git;
 pub use git::Git;
 
 #[path = "../mtds/mod.rs"]
-mod methods;
+mod mtds;
 
 pub mod repo;
 pub use repo::Repo;

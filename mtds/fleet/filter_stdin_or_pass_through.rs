@@ -62,7 +62,7 @@ mod tests {
             let mut child = Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
-                    "methods::fleet::filter_stdin_or_pass_through::tests::test_usage",
+                    "mtds::fleet::filter_stdin_or_pass_through::tests::test_usage",
                     "--nocapture",
                 ])
                 .env(CHILD_MARKER, "1")

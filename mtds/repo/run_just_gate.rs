@@ -42,7 +42,7 @@ mod tests {
             let child = Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
-                    "methods::repo::run_just_gate::tests::test_usage",
+                    "mtds::repo::run_just_gate::tests::test_usage",
                     "--nocapture",
                 ])
                 .env(CHILD_MARKER, &dir)

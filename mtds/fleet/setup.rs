@@ -66,7 +66,7 @@ mod tests {
             let child = Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
-                    "methods::fleet::setup::tests::test_usage",
+                    "mtds::fleet::setup::tests::test_usage",
                     "--nocapture",
                 ])
                 .env(CHILD_MARKER, tmp.path())

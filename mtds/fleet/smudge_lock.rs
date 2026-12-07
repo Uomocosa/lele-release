@@ -8,7 +8,11 @@ pub fn smudge_lock(fleet: &Fleet, lock: &Path, input: &str) -> String {
         return input.to_string();
     };
     let mut versions: HashMap<String, String> = HashMap::new();
-    for repo in fleet.repos.iter().filter(|repo| repo.name != current.name) {
+    for repo in fleet
+        .repos
+        .iter()
+        .filter(|repo| repo.name != current.name && !repo.matches_url(&current.url))
+    {
         for package in &repo.packages {
             versions.insert(package.name.clone(), repo.version.to_string());
         }
@@ -44,9 +48,18 @@ mod tests {
             "dep",
             Version::new(0, 0, 2),
         );
+        let clone_dir = tmp.path().join("dependent-clone");
+        std::fs::create_dir_all(&clone_dir).unwrap();
+        let clone = testing::repo(
+            "dependent-clone",
+            &clone_dir,
+            "https://example.com/dependent.git",
+            "dep",
+            Version::new(0, 0, 3),
+        );
         let lock = dependent_dir.join("Cargo.lock");
         let input = "version = 4\n\n[[package]]\nname = \"dependent\"\nversion = \"0.0.1\"\n\n[[package]]\nname = \"dep\"\nversion = \"0.0.2\"\nsource = \"git+https://example.com/dep?tag=v0.0.2#abc\"\n";
-        let fleet = testing::fleet(tmp.path(), vec![dependent, dependency], Vec::new());
+        let fleet = testing::fleet(tmp.path(), vec![dependent, dependency, clone], Vec::new());
 
         let smudged = smudge_lock(&fleet, &lock, input);
 
@@ -55,5 +68,6 @@ mod tests {
             "{smudged}"
         );
         assert!(!smudged.contains("source ="), "{smudged}");
+        assert!(!smudged.contains("0.0.3"), "{smudged}");
     }
 }

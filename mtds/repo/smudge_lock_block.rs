@@ -16,10 +16,23 @@ pub fn smudge_lock_block<S: BuildHasher>(
     else {
         return block.to_string();
     };
-    let desired = if current.packages.iter().any(|package| package.name == name) {
-        Some(current.version.to_string())
+    let current_version = current.version.to_string();
+    let is_name_in_current_repo = current.packages.iter().any(|package| package.name == name);
+    let foreign = versions.get(name);
+    let is_ambiguous = is_name_in_current_repo && foreign.is_some();
+    let is_current = if is_ambiguous {
+        let has_no_source = !block.lines().any(|line| line.starts_with("source = "));
+        let block_version = block
+            .lines()
+            .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'));
+        has_no_source && block_version == Some(current_version.as_str())
     } else {
-        versions.get(name).cloned()
+        is_name_in_current_repo
+    };
+    let desired = if is_current {
+        Some(current_version)
+    } else {
+        foreign.cloned()
     };
     let Some(version) = desired else {
         return block.to_string();
@@ -49,6 +62,8 @@ mod tests {
     use crate::testing;
 
     const BLOCK: &str = "[[package]]\nname = \"probe\"\nversion = \"0.0.1\"\nsource = \"git+https://example.com/probe\"\n";
+    const FOREIGN_BLOCK: &str = "[[package]]\nname = \"lele-snake-case\"\nversion = \"0.1.0\"\n";
+    const CURRENT_BLOCK: &str = "[[package]]\nname = \"lele-snake-case\"\nversion = \"0.0.2\"\n";
 
     #[test]
     fn test_usage() {
@@ -64,5 +79,24 @@ mod tests {
 
         assert!(smudged.contains("version = \"0.0.2\""), "{smudged}");
         assert!(!smudged.contains("source = "), "{smudged}");
+
+        let versions = testing::fleet_lock_versions();
+        let snake_case = testing::repo(
+            "lele-snake-case",
+            Path::new("/nonexistent/lele-snake-case"),
+            "",
+            "lele-snake-case",
+            Version::new(0, 0, 2),
+        );
+
+        let foreign = smudge_lock_block(&snake_case, FOREIGN_BLOCK, &versions);
+        let foreign_version = &versions["lele-snake-case"];
+        assert!(
+            foreign.contains(&format!("version = \"{foreign_version}\"")),
+            "{foreign}"
+        );
+
+        let current = smudge_lock_block(&snake_case, CURRENT_BLOCK, &versions);
+        assert!(current.contains("version = \"0.0.2\""), "{current}");
     }
 }

@@ -16,12 +16,23 @@ pub fn clean_lock_block<S: BuildHasher>(
     else {
         return block.to_string();
     };
-    let desired = if current.packages.iter().any(|package| package.name == name) {
-        Some((current.version.to_string(), None))
+    let current_version = current.version.to_string();
+    let is_name_in_current_repo = current.packages.iter().any(|package| package.name == name);
+    let foreign = sources.get(name);
+    let is_ambiguous = is_name_in_current_repo && foreign.is_some();
+    let is_current = if is_ambiguous {
+        let has_no_source = !block.lines().any(|line| line.starts_with("source = "));
+        let block_version = block
+            .lines()
+            .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'));
+        has_no_source && block_version == Some(current_version.as_str())
     } else {
-        sources
-            .get(name)
-            .map(|(version, source)| (version.clone(), Some(source.clone())))
+        is_name_in_current_repo
+    };
+    let desired = if is_current {
+        Some((current_version, None))
+    } else {
+        foreign.map(|(version, source)| (version.clone(), Some(source.clone())))
     };
     let Some((version, source)) = desired else {
         return block.to_string();
@@ -54,6 +65,8 @@ mod tests {
     use crate::testing;
 
     const BLOCK: &str = "[[package]]\nname = \"probe\"\nversion = \"0.0.1\"\nsource = \"git+https://example.com/probe\"\n";
+    const FOREIGN_BLOCK: &str = "[[package]]\nname = \"lele-snake-case\"\nversion = \"0.1.0\"\n";
+    const CURRENT_BLOCK: &str = "[[package]]\nname = \"lele-snake-case\"\nversion = \"0.0.2\"\n";
 
     #[test]
     fn test_usage() {
@@ -69,5 +82,29 @@ mod tests {
 
         assert!(cleaned.contains("version = \"0.0.2\""), "{cleaned}");
         assert!(!cleaned.contains("source = "), "{cleaned}");
+
+        let sources = testing::fleet_lock_sources();
+        let snake_case = testing::repo(
+            "lele-snake-case",
+            Path::new("/nonexistent/lele-snake-case"),
+            "",
+            "lele-snake-case",
+            Version::new(0, 0, 2),
+        );
+
+        let foreign = clean_lock_block(&snake_case, FOREIGN_BLOCK, &sources);
+        let (foreign_version, foreign_source) = &sources["lele-snake-case"];
+        assert!(
+            foreign.contains(&format!("version = \"{foreign_version}\"")),
+            "{foreign}"
+        );
+        assert!(
+            foreign.contains(&format!("source = \"{foreign_source}\"")),
+            "{foreign}"
+        );
+
+        let current = clean_lock_block(&snake_case, CURRENT_BLOCK, &sources);
+        assert!(current.contains("version = \"0.0.2\""), "{current}");
+        assert!(!current.contains("source = "), "{current}");
     }
 }

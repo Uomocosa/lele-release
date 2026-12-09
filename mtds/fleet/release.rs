@@ -128,8 +128,7 @@ mod tests {
     const MARKER_JUSTFILE: &str =
         "fmt:\n    @touch gate-ran\nlint:\n    @touch gate-ran\ntest:\n    @touch gate-ran\n";
     const RELEASE_MARKER: &str = "LELE_RELEASE_TEST_WHOLE_RELEASE";
-    const PASSING_JUSTFILE: &str = "fmt:\n    @true\nlint:\n    @true\ntest:\n    @true\n";
-    const CLEAN_SCRIPT: &str = "#!/usr/bin/env bash\nset -euo pipefail\ntag=$(git -C \"$(dirname \"$1\")/../b\" describe --tags --abbrev=0 --match 'v*')\nsed \"s|path = \\\"../b\\\"|git = \\\"https://example.com/b.git\\\", tag = \\\"$tag\\\"|\"\n";
+    const RELEASE_BINARY: &str = "LELE_RELEASE_TEST_BINARY";
 
     #[test]
     fn reports_every_refusal_before_running_gates() {
@@ -208,6 +207,12 @@ mod tests {
             let tmp = tempfile::tempdir().unwrap();
             let fleet_dir = tmp.path().join("fleet");
             let state = tmp.path().join("state");
+            let binary = std::iter::successors(std::env::current_exe().unwrap().parent(), |dir| {
+                dir.parent()
+            })
+            .map(|dir| dir.join("lele-release"))
+            .find(|probe| probe.is_file())
+            .unwrap();
             let child = Command::new(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
@@ -215,6 +220,7 @@ mod tests {
                     "--nocapture",
                 ])
                 .env(RELEASE_MARKER, &fleet_dir)
+                .env(RELEASE_BINARY, &binary)
                 .env("HOME", tmp.path())
                 .env("XDG_CONFIG_HOME", tmp.path().join(".config"))
                 .env("XDG_STATE_HOME", &state)
@@ -238,38 +244,19 @@ mod tests {
         };
 
         let _ = Logging::init();
+        let binary = std::env::var(RELEASE_BINARY).unwrap();
         let root = Path::new(&dir);
-        std::fs::create_dir_all(root).unwrap();
-        let a_dir = root.join("a");
-        let b_dir = root.join("b");
-        let a = testing::committed_repo(&a_dir, "a", Version::new(0, 0, 1), Some("v0.0.1"));
-        let b = testing::committed_repo(&b_dir, "b", Version::new(0, 0, 1), Some("v0.0.1"));
-        std::fs::write(
-            a_dir.join("Cargo.toml"),
-            "[package]\nname = \"a\"\nversion = \"0.0.1\"\n\n[dependencies]\nb = { path = \"../b\" }\n",
-        )
-        .unwrap();
-        std::fs::write(
-            a_dir.join(".gitattributes"),
-            "Cargo.toml filter=lele-pins\n",
-        )
-        .unwrap();
-        let script = a_dir.join("clean.sh");
-        std::fs::write(&script, CLEAN_SCRIPT).unwrap();
-        let clean = format!("bash {} %f", script.display());
-        Git::run(&a_dir, &["config", "filter.lele-pins.clean", &clean]).unwrap();
-        for repo_dir in [&a_dir, &b_dir] {
-            std::fs::create_dir_all(repo_dir.join("src")).unwrap();
-            std::fs::write(repo_dir.join("src/lib.rs"), "").unwrap();
-            std::fs::write(repo_dir.join("justfile"), PASSING_JUSTFILE).unwrap();
-            testing::commit_all(repo_dir, "prepare release fixture");
-        }
-        let origin_a = testing::bare_origin(root, "a");
-        let origin_b = testing::bare_origin(root, "b");
-        testing::push_main_and_tags(&a, &origin_a);
-        testing::push_main_and_tags(&b, &origin_b);
+        let repos = testing::whole_release_fleet(root, &binary);
+        let a_dir = &repos[0].dir;
+        let b_dir = &repos[1].dir;
+        let origin_a = root.join("origins/a.git");
+        let origin_b = root.join("origins/b.git");
 
-        let committed = Git::output(&a_dir, &["show", ":Cargo.toml"]).unwrap();
+        let committed = Git::output(a_dir, &["show", "HEAD:Cargo.toml"]).unwrap();
+        assert!(
+            committed.contains("git = \"https://example.com/b\""),
+            "{committed}"
+        );
         assert!(committed.contains("tag = \"v0.0.1\""), "{committed}");
         assert!(!committed.contains("path ="), "{committed}");
 
@@ -283,7 +270,7 @@ mod tests {
         );
 
         assert!(result.is_ok(), "{result:?}");
-        for (name, dir, origin) in [("a", &a_dir, &origin_a), ("b", &b_dir, &origin_b)] {
+        for (name, dir, origin) in [("a", a_dir, &origin_a), ("b", b_dir, &origin_b)] {
             let manifest = Git::output(dir, &["show", "HEAD:Cargo.toml"]).unwrap();
             assert!(manifest.contains("version = \"0.0.2\""), "{manifest}");
             let tags = Git::output(dir, &["tag", "--list"]).unwrap();
@@ -294,9 +281,28 @@ mod tests {
             let origin_head = Git::output(origin, &["rev-parse", "main"]).unwrap();
             assert_eq!(head, origin_head, "{name}");
         }
-        let pinned = Git::output(&a_dir, &["show", "HEAD:Cargo.toml"]).unwrap();
+        let pinned = Git::output(a_dir, &["show", "HEAD:Cargo.toml"]).unwrap();
+        assert!(
+            pinned.contains("git = \"https://example.com/b\""),
+            "{pinned}"
+        );
         assert!(pinned.contains("tag = \"v0.0.2\""), "{pinned}");
         assert!(!pinned.contains("path ="), "{pinned}");
+        let sha = Git::output(b_dir, &["rev-parse", "v0.0.2^{commit}"]).unwrap();
+        let lock = Git::output(a_dir, &["show", "HEAD:Cargo.lock"]).unwrap();
+        assert!(
+            lock.contains(&format!("git+https://example.com/b?tag=v0.0.2#{sha}")),
+            "{lock}"
+        );
+        let working = std::fs::read_to_string(a_dir.join("Cargo.toml")).unwrap();
+        assert!(working.contains("path = \"../b\""), "{working}");
+        assert!(!working.contains("tag ="), "{working}");
+        std::fs::remove_file(a_dir.join("Cargo.toml")).unwrap();
+        Git::run(a_dir, &["checkout", "-q", "--", "Cargo.toml"]).unwrap();
+        let smudged = std::fs::read_to_string(a_dir.join("Cargo.toml")).unwrap();
+        assert!(smudged.contains("path = \"../b\""), "{smudged}");
+        let status = Git::output(a_dir, &["status", "--porcelain"]).unwrap();
+        assert!(status.is_empty(), "{status}");
     }
 
     #[test]

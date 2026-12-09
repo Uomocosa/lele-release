@@ -14,4 +14,5 @@ pub use fixtures::push_main_and_tags::push_main_and_tags;
 pub use fixtures::release_step::release_step;
 pub use fixtures::repo::repo;
 pub use fixtures::repo_with_origin::repo_with_origin;
+pub use fixtures::whole_release_fleet::whole_release_fleet;
 pub use queries::lock_package_block_count::lock_package_block_count;

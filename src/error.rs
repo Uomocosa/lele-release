@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use atomic_delegate_macros::atomic_delegates;
 use thiserror::Error;
 
+use crate::basic;
+
 #[derive(Debug, Error)]
 pub enum Error {
     #[error("git failed in {repo}: {command}\n{stderr}")]
@@ -42,6 +44,11 @@ pub enum Error {
 
     #[error("{0}")]
     Refused(String),
+
+    #[error("{} repo(s) not ready (see the table above)", refusals.len())]
+    NotReady {
+        refusals: Vec<basic::structs::ReadinessRefusal>,
+    },
 }
 
 #[atomic_delegates]
@@ -52,11 +59,21 @@ impl Error {
 
 #[cfg(test)]
 mod tests {
+    use crate::basic;
+
     use super::Error;
 
     #[test]
     fn test_usage() {
         let error = Error::Refused(String::from("no"));
         assert_eq!(error.with_causes(), "no");
+        let not_ready = Error::NotReady {
+            refusals: vec![basic::structs::ReadinessRefusal {
+                repo: String::from("probe"),
+                check: String::from("branch"),
+                detail: String::from("expected main"),
+            }],
+        };
+        assert!(not_ready.to_string().contains("1 repo(s) not ready"));
     }
 }

@@ -28,7 +28,7 @@ impl Repo {
     pub fn commits_since_tag(&self) -> Result<Option<u64>, Error> {}
     #[must_use]
     pub fn matches_url(&self, url: &str) -> bool {}
-    pub fn ensure_ready(&self, fleet: &Fleet) -> Result<(), Error> {}
+    pub fn readiness_refusals(&self, fleet: &Fleet) -> Vec<basic::structs::ReadinessRefusal> {}
     pub fn release(&self, next: &Version) -> Result<(), Error> {}
     pub fn install(&self) -> Result<(), Error> {}
 }
@@ -36,6 +36,13 @@ impl Repo {
 #[atomic_delegates]
 impl Repo {
     pub(crate) fn slug(url: &str) -> String {}
+    pub(crate) fn collect_refusal(
+        &self,
+        refusals: &mut Vec<basic::structs::ReadinessRefusal>,
+        check: &str,
+        outcome: Result<(), Error>,
+    ) {
+    }
     pub(crate) fn run_just_gate(&self) -> Result<(), Error> {}
     pub(crate) fn refuse_unclean_tree(&self, fleet: &Fleet) -> Result<(), Error> {}
     pub(crate) fn refuse_lock_drift(&self) -> Result<(), Error> {}

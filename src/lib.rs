@@ -4,7 +4,7 @@ mod basic;
 mod constants;
 
 pub use basic::enums::{Bump, PinForm, PinsMode, Selection};
-pub use basic::structs::{Dependency, Package, Pin, ReleaseStep, ShimmedTool};
+pub use basic::structs::{Dependency, Package, Pin, ReadinessRefusal, ReleaseStep, ShimmedTool};
 
 pub mod error;
 pub use error::Error;

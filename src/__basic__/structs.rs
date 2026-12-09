@@ -16,6 +16,13 @@ pub struct Dependency {
     pub dependency: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReadinessRefusal {
+    pub repo: String,
+    pub check: String,
+    pub detail: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct Pin {
     pub manifest: PathBuf,

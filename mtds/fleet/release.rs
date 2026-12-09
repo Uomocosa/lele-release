@@ -1,4 +1,5 @@
 use crate::Error;
+use crate::Logging;
 use crate::basic;
 use crate::fleet::Fleet;
 
@@ -14,9 +15,31 @@ pub fn release(
         println!("nothing to release — every repo matches its tag and every pin is current");
         return Ok(());
     }
+    let mut refusals: Vec<basic::structs::ReadinessRefusal> = Vec::new();
     for step in &steps {
         let repo = fleet.repo_named(&step.repo)?;
-        repo.ensure_ready(fleet)?;
+        refusals.extend(repo.readiness_refusals(fleet));
+    }
+    Fleet::print_refusals(&refusals);
+    if !refusals.is_empty() {
+        return Err(Error::NotReady { refusals });
+    }
+    tracing::debug!(
+        repos = steps.len(),
+        "preflight: cheap phase passed, starting gates"
+    );
+    for step in &steps {
+        let repo = fleet.repo_named(&step.repo)?;
+        repo.run_just_gate().map_err(|error| {
+            tracing::warn!(repo = %repo.name, %error, "preflight: gate refused");
+            eprintln!(
+                "gate failed in {}; see {} (filter: repo={})",
+                repo.name,
+                Logging::log_file().display(),
+                repo.name
+            );
+            error
+        })?;
         println!("preflight ✓ {:<28} clean · main · in sync", repo.name);
     }
     println!();
@@ -88,11 +111,193 @@ pub fn release(
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+    use std::process::Command;
+
     use semver::Version;
 
     use super::release;
+    use crate::Error;
+    use crate::Fleet;
+    use crate::Git;
+    use crate::Logging;
     use crate::basic;
     use crate::testing;
+
+    const REFUSAL_MARKER: &str = "LELE_RELEASE_TEST_ALL_REFUSALS";
+    const MARKER_JUSTFILE: &str =
+        "fmt:\n    @touch gate-ran\nlint:\n    @touch gate-ran\ntest:\n    @touch gate-ran\n";
+    const RELEASE_MARKER: &str = "LELE_RELEASE_TEST_WHOLE_RELEASE";
+    const PASSING_JUSTFILE: &str = "fmt:\n    @true\nlint:\n    @true\ntest:\n    @true\n";
+    const CLEAN_SCRIPT: &str = "#!/usr/bin/env bash\nset -euo pipefail\ntag=$(git -C \"$(dirname \"$1\")/../b\" describe --tags --abbrev=0 --match 'v*')\nsed \"s|path = \\\"../b\\\"|git = \\\"https://example.com/b.git\\\", tag = \\\"$tag\\\"|\"\n";
+
+    #[test]
+    fn reports_every_refusal_before_running_gates() {
+        let Ok(dir) = std::env::var(REFUSAL_MARKER) else {
+            let tmp = tempfile::tempdir().unwrap();
+            let fleet_dir = tmp.path().join("fleet");
+            let state = tmp.path().join("state");
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "mtds::fleet::release::tests::reports_every_refusal_before_running_gates",
+                    "--nocapture",
+                ])
+                .env(REFUSAL_MARKER, &fleet_dir)
+                .env("HOME", tmp.path())
+                .env("XDG_CONFIG_HOME", tmp.path().join(".config"))
+                .env("XDG_STATE_HOME", &state)
+                .env("GIT_CONFIG_GLOBAL", tmp.path().join(".gitconfig"))
+                .env("LELE_RELEASE_LOG", "trace")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&child.stdout);
+            let stderr = String::from_utf8_lossy(&child.stderr);
+            let log = std::fs::read_to_string(state.join("lele-release/lele-release.log"))
+                .unwrap_or_default();
+            assert!(child.status.success(), "{stdout}\n{stderr}\n{log}");
+            assert!(stdout.contains("NOT READY"), "{stdout}\n{log}");
+            assert!(stdout.contains("dirty-repo"), "{stdout}\n{log}");
+            assert!(stdout.contains("clean tree"), "{stdout}\n{log}");
+            assert!(stdout.contains("other-branch"), "{stdout}\n{log}");
+            assert!(stdout.contains("branch"), "{stdout}\n{log}");
+            for name in ["dirty-repo", "other-branch"] {
+                assert!(
+                    !fleet_dir.join(name).join("gate-ran").exists(),
+                    "gate ran in {name}\n{log}"
+                );
+            }
+            assert!(!log.contains("preflight: gate run"), "{log}");
+            return;
+        };
+
+        let _ = Logging::init();
+        let root = Path::new(&dir);
+        std::fs::create_dir_all(root).unwrap();
+        let mut repos = Vec::new();
+        for name in ["dirty-repo", "other-branch"] {
+            let repo_dir = root.join(name);
+            let repo = testing::committed_repo(&repo_dir, name, Version::new(0, 0, 1), None);
+            std::fs::write(repo_dir.join("justfile"), MARKER_JUSTFILE).unwrap();
+            let origin = testing::bare_origin(root, name);
+            testing::push_main_and_tags(&repo, &origin);
+            repos.push(repo);
+        }
+        std::fs::write(root.join("dirty-repo/untracked.txt"), "untracked\n").unwrap();
+        Git::run(
+            &root.join("other-branch"),
+            &["checkout", "-q", "-b", "feature/test"],
+        )
+        .unwrap();
+        let fleet = testing::fleet(root, repos, Vec::new());
+
+        let result = release(
+            &fleet,
+            basic::enums::Bump::Patch,
+            &basic::enums::Selection::All,
+            true,
+            true,
+        );
+
+        assert!(matches!(result, Err(Error::NotReady { .. })), "{result:?}");
+    }
+
+    #[test]
+    fn whole_release_bumps_commits_tags_and_pushes_both_repos() {
+        let Ok(dir) = std::env::var(RELEASE_MARKER) else {
+            let tmp = tempfile::tempdir().unwrap();
+            let fleet_dir = tmp.path().join("fleet");
+            let state = tmp.path().join("state");
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "mtds::fleet::release::tests::whole_release_bumps_commits_tags_and_pushes_both_repos",
+                    "--nocapture",
+                ])
+                .env(RELEASE_MARKER, &fleet_dir)
+                .env("HOME", tmp.path())
+                .env("XDG_CONFIG_HOME", tmp.path().join(".config"))
+                .env("XDG_STATE_HOME", &state)
+                .env("GIT_CONFIG_GLOBAL", tmp.path().join(".gitconfig"))
+                .env("LELE_RELEASE_LOG", "debug")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&child.stdout);
+            let stderr = String::from_utf8_lossy(&child.stderr);
+            let log = std::fs::read_to_string(state.join("lele-release/lele-release.log"))
+                .unwrap_or_default();
+            assert!(child.status.success(), "{stdout}\n{stderr}\n{log}");
+            for name in ["a", "b"] {
+                assert!(
+                    log.contains(&format!("repo={name}")),
+                    "no log lines for {name}: {log}"
+                );
+            }
+            assert!(log.contains("release: push"), "{log}");
+            return;
+        };
+
+        let _ = Logging::init();
+        let root = Path::new(&dir);
+        std::fs::create_dir_all(root).unwrap();
+        let a_dir = root.join("a");
+        let b_dir = root.join("b");
+        let a = testing::committed_repo(&a_dir, "a", Version::new(0, 0, 1), Some("v0.0.1"));
+        let b = testing::committed_repo(&b_dir, "b", Version::new(0, 0, 1), Some("v0.0.1"));
+        std::fs::write(
+            a_dir.join("Cargo.toml"),
+            "[package]\nname = \"a\"\nversion = \"0.0.1\"\n\n[dependencies]\nb = { path = \"../b\" }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            a_dir.join(".gitattributes"),
+            "Cargo.toml filter=lele-pins\n",
+        )
+        .unwrap();
+        let script = a_dir.join("clean.sh");
+        std::fs::write(&script, CLEAN_SCRIPT).unwrap();
+        let clean = format!("bash {} %f", script.display());
+        Git::run(&a_dir, &["config", "filter.lele-pins.clean", &clean]).unwrap();
+        for repo_dir in [&a_dir, &b_dir] {
+            std::fs::create_dir_all(repo_dir.join("src")).unwrap();
+            std::fs::write(repo_dir.join("src/lib.rs"), "").unwrap();
+            std::fs::write(repo_dir.join("justfile"), PASSING_JUSTFILE).unwrap();
+            testing::commit_all(repo_dir, "prepare release fixture");
+        }
+        let origin_a = testing::bare_origin(root, "a");
+        let origin_b = testing::bare_origin(root, "b");
+        testing::push_main_and_tags(&a, &origin_a);
+        testing::push_main_and_tags(&b, &origin_b);
+
+        let committed = Git::output(&a_dir, &["show", ":Cargo.toml"]).unwrap();
+        assert!(committed.contains("tag = \"v0.0.1\""), "{committed}");
+        assert!(!committed.contains("path ="), "{committed}");
+
+        let fleet = <Fleet as TryFrom<&Path>>::try_from(root).unwrap();
+        let result = release(
+            &fleet,
+            basic::enums::Bump::Patch,
+            &basic::enums::Selection::All,
+            false,
+            true,
+        );
+
+        assert!(result.is_ok(), "{result:?}");
+        for (name, dir, origin) in [("a", &a_dir, &origin_a), ("b", &b_dir, &origin_b)] {
+            let manifest = Git::output(dir, &["show", "HEAD:Cargo.toml"]).unwrap();
+            assert!(manifest.contains("version = \"0.0.2\""), "{manifest}");
+            let tags = Git::output(dir, &["tag", "--list"]).unwrap();
+            assert!(tags.contains("v0.0.2"), "{name}: {tags}");
+            let pushed = Git::output(origin, &["tag", "--list"]).unwrap();
+            assert!(pushed.contains("v0.0.2"), "{name}: {pushed}");
+            let head = Git::output(dir, &["rev-parse", "HEAD"]).unwrap();
+            let origin_head = Git::output(origin, &["rev-parse", "main"]).unwrap();
+            assert_eq!(head, origin_head, "{name}");
+        }
+        let pinned = Git::output(&a_dir, &["show", "HEAD:Cargo.toml"]).unwrap();
+        assert!(pinned.contains("tag = \"v0.0.2\""), "{pinned}");
+        assert!(!pinned.contains("path ="), "{pinned}");
+    }
 
     #[test]
     fn test_usage() {

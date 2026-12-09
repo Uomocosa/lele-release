@@ -128,6 +128,7 @@ impl Fleet {
     pub(crate) fn include_pointer(home: &Path) -> Result<(), Error> {}
     pub(crate) fn print_repos(&self) -> Result<(), Error> {}
     pub(crate) fn print_pins(&self) -> Result<(), Error> {}
+    pub(crate) fn print_refusals(refusals: &[basic::structs::ReadinessRefusal]) {}
     pub(crate) fn pin_state(&self, pin: &basic::structs::Pin) -> String {}
     pub(crate) fn print_shims(&self) {}
     pub(crate) fn print_filter(&self) {}

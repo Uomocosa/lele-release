@@ -1,17 +1,43 @@
+use std::time::Instant;
+
 use crate::Error;
+use crate::git::Git;
 use crate::repo::Repo;
 
 pub fn run_just_gate(repo: &Repo) -> Result<(), Error> {
+    tracing::debug!(repo = %repo.name, recipes = ?["fmt", "lint", "test"], "preflight: gate run");
     for recipe in ["fmt", "lint", "test"] {
+        let started = Instant::now();
         let output = std::process::Command::new("just")
             .arg(recipe)
             .current_dir(&repo.dir)
             .output()
-            .map_err(|error| Error::Io {
-                context: format!("{}: cannot run `just {recipe}`", repo.name),
-                source: error,
+            .map_err(|error| {
+                tracing::warn!(repo = %repo.name, recipe, cwd = %repo.dir.display(), error = %error, "just spawn failed");
+                Error::Io {
+                    context: format!("{}: cannot run `just {recipe}`", repo.name),
+                    source: error,
+                }
             })?;
+        let elapsed_secs = started.elapsed().as_secs_f64();
+        tracing::debug!(
+            repo = %repo.name,
+            recipe,
+            cwd = %repo.dir.display(),
+            exit_code = ?output.status.code(),
+            elapsed_secs,
+            "just command"
+        );
         if !output.status.success() {
+            let stderr_tail = Git::stderr_tail(&output.stderr);
+            tracing::warn!(
+                repo = %repo.name,
+                recipe,
+                exit_code = ?output.status.code(),
+                elapsed_secs,
+                stderr_tail = %stderr_tail,
+                "preflight: gate refused"
+            );
             return Err(Error::Refused(format!(
                 "{}: `just {recipe}` failed\n{}",
                 repo.name,

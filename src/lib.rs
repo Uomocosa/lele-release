@@ -15,6 +15,9 @@ pub use fleet::Fleet;
 pub mod git;
 pub use git::Git;
 
+pub mod logging;
+pub use logging::Logging;
+
 #[path = "../mtds/mod.rs"]
 mod mtds;
 

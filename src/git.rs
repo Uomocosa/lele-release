@@ -16,6 +16,7 @@ impl Git {
 #[atomic_delegates]
 impl Git {
     pub(crate) fn command_without_repo_environment(dir: &Path, args: &[&str]) -> Command {}
+    pub(crate) fn stderr_tail(bytes: &[u8]) -> String {}
 }
 
 #[cfg(test)]

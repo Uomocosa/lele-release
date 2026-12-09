@@ -1,15 +1,17 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
 use clap::{Parser, Subcommand};
 
 use lele_release::Bump;
 use lele_release::Error;
+use lele_release::Logging;
 use lele_release::PinsMode;
 use lele_release::Selection;
 use lele_release::fleet::Fleet;
 
-#[derive(Parser)]
+#[derive(Parser, Debug)]
 #[command(
     name = "lele-release",
     version,
@@ -28,7 +30,7 @@ struct Args {
     command: Cli,
 }
 
-#[derive(Subcommand)]
+#[derive(Subcommand, Debug)]
 enum Cli {
     Status,
     Release {
@@ -53,7 +55,34 @@ enum Cli {
 }
 
 fn main() -> ExitCode {
-    match Args::parse().run() {
+    let args = Args::parse();
+    let subcommand = args.command.label();
+    let _ = Logging::init();
+    let span = tracing::info_span!(
+        "lele-release",
+        pid = std::process::id(),
+        subcommand = subcommand
+    );
+    let outcome = span.in_scope(|| {
+        let started = Instant::now();
+        tracing::info!(args = ?args, "start");
+        let outcome = args.run();
+        match &outcome {
+            Ok(()) => tracing::info!(
+                elapsed_secs = started.elapsed().as_secs_f64(),
+                exit_code = 0,
+                "finish"
+            ),
+            Err(error) => tracing::warn!(
+                error = %error,
+                elapsed_secs = started.elapsed().as_secs_f64(),
+                exit_code = 1,
+                "finish"
+            ),
+        }
+        outcome
+    });
+    match outcome {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("lele-release: {}", error.with_causes());
@@ -91,6 +120,14 @@ impl Args {
 
 #[rustfmt::skip]
 impl Cli {
+    pub(crate) const fn label(&self) -> &'static str {
+        match self {
+            Self::Status => "status",
+            Self::Release { .. } => "release",
+            Self::Setup => "setup",
+            Self::Pins { .. } => "pins",
+        }
+    }
     pub(crate) fn selection(only: Vec<String>, exclude: Vec<String>) -> Selection {
         if !only.is_empty() {
             return Selection::Only(only);

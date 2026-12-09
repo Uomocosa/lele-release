@@ -35,8 +35,18 @@ pub fn clean_lock_block<S: BuildHasher>(
         foreign.map(|(version, source)| (version.clone(), Some(source.clone())))
     };
     let Some((version, source)) = desired else {
+        tracing::debug!(repo = %current.name, dependency = name, "lock clean: no sibling, pass through");
         return block.to_string();
     };
+    tracing::debug!(
+        repo = %current.name,
+        dependency = name,
+        version = %version,
+        source = ?source,
+        is_current,
+        sibling_found = true,
+        "lock clean dependency"
+    );
     let mut out = String::new();
     for line in block.lines() {
         if line.starts_with("source = ") {

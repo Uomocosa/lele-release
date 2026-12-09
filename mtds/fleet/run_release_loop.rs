@@ -10,6 +10,13 @@ pub fn run_release_loop(
 ) -> (Vec<basic::structs::ReleaseStep>, Option<Error>) {
     let mut completed: Vec<basic::structs::ReleaseStep> = Vec::new();
     for step in steps {
+        tracing::info!(
+            repo = %step.repo,
+            current = %step.current,
+            next = %step.next,
+            reason = %step.reason,
+            "release step: start"
+        );
         let fresh = match Fleet::try_from(fleet.root.as_path()) {
             Ok(fresh) => fresh,
             Err(error) => return (completed, Some(error)),
@@ -23,13 +30,17 @@ pub fn run_release_loop(
         };
         match outcome {
             Ok(()) => {
+                tracing::info!(repo = %step.repo, version = %step.next, "release step: done");
                 println!(
                     "[{}] {:<28} {} · tag v{} · pushed",
                     step.repo, step.current, step.next, step.next
                 );
                 completed.push(step.clone());
             }
-            Err(error) => return (completed, Some(error)),
+            Err(error) => {
+                tracing::warn!(repo = %step.repo, %error, "release step: failed");
+                return (completed, Some(error));
+            }
         }
     }
     (completed, None)

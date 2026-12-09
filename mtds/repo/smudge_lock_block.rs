@@ -35,8 +35,17 @@ pub fn smudge_lock_block<S: BuildHasher>(
         foreign.cloned()
     };
     let Some(version) = desired else {
+        tracing::debug!(repo = %current.name, dependency = name, "lock smudge: no sibling, pass through");
         return block.to_string();
     };
+    tracing::debug!(
+        repo = %current.name,
+        dependency = name,
+        version = %version,
+        is_current,
+        sibling_found = true,
+        "lock smudge dependency"
+    );
     let mut out = String::new();
     for line in block.lines() {
         if line.starts_with("source = ") {

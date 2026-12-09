@@ -75,10 +75,10 @@ mod tests {
                 .unwrap();
             let stdout = String::from_utf8_lossy(&child.stdout);
             assert!(child.status.success(), "{stdout}");
-            assert!(
-                tmp.path().join(".config/git/lele-pins.gitconfig").is_file(),
-                "{stdout}"
-            );
+            let config =
+                std::fs::read_to_string(tmp.path().join(".config/git/lele-pins.gitconfig"))
+                    .unwrap();
+            assert!(config.contains("required = true"), "{config}");
             assert!(tmp.path().join("bin/lele-lint").is_file(), "{stdout}");
             return;
         };

@@ -9,8 +9,10 @@ pub fn install_self(
     no_install: bool,
 ) -> (bool, Option<Error>) {
     if !Fleet::self_install_due(completed, no_install) {
+        tracing::debug!(no_install, "install: not due");
         return (false, None);
     }
+    tracing::info!("install: lele-release due");
     let result = match Fleet::try_from(fleet.root.as_path()) {
         Ok(fresh) => match fresh.repo_named("lele-release") {
             Ok(repo) => repo.install(),
@@ -20,10 +22,12 @@ pub fn install_self(
     };
     match result {
         Ok(()) => {
+            tracing::info!("install: lele-release complete");
             println!("install ✓ lele-release (just install)");
             (true, None)
         }
         Err(error) => {
+            tracing::warn!(%error, "install: lele-release failed");
             eprintln!("install failed: run `just install` in lele-release");
             (false, Some(error))
         }

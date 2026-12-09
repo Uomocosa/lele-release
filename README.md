@@ -39,7 +39,7 @@ just tools            # verify the installed version
 
 | File | Content |
 |---|---|
-| `~/.config/git/lele-pins.gitconfig` | the `filter.lele-pins.clean`/`smudge` commands, rendered from `pins.gitconfig.template` with the absolute binary path |
+| `~/.config/git/lele-pins.gitconfig` | the `filter.lele-pins.clean`/`smudge` commands, rendered from `pins.gitconfig.template` with the absolute binary path and `required = true` (git refuses to check out or add a file when the filter fails) |
 | `~/.gitconfig` | one `includeIf "hasconfig:remote.*.url:https://github.com/Uomocosa/**"` pointing at the file above |
 | `<fleet>/bin/` | one shim per fleet tool (`lele-lint`, `lele-bevy-lint`, `lele-function-taxonomy`), rendered from `shim.sh.template` |
 
@@ -133,6 +133,28 @@ export PATH="/path/to/fleet/bin:$PATH"
 | `lele-release pins clean\|smudge` | internal, invoked by git; hidden from help |
 
 Exit codes: `0` success or nothing to do, `1` failure (preflight, hook, push).
+
+## Logging
+
+Every run appends to `${XDG_STATE_HOME:-$HOME/.local/state}/lele-release/lele-release.log`.
+Each line has a timestamp, level, pid, subcommand and structured fields. The file
+records `info` and above: subcommand and args at start, exit code and duration at
+the end, every git/just command (cwd, args, exit code, duration, stderr tail on
+failure), preflight decisions, plan steps, pin smudge/clean changes and release
+steps. `warn` and above also go to stderr.
+
+`LELE_RELEASE_LOG` takes an EnvFilter expression (`debug`, `lele_release=trace`,
+…); when set it raises both the file and stderr levels. Log setup failures are
+ignored — the command still runs with no file. **Logs never go to stdout**:
+`pins smudge`/`pins clean` use stdout for the file content, so a stray log line
+there would corrupt a manifest.
+
+```bash
+LELE_RELEASE_LOG=debug lele-release status
+LOG=${XDG_STATE_HOME:-$HOME/.local/state}/lele-release/lele-release.log
+tail -n 50 "$LOG"
+grep 'subcommand="release"' "$LOG" | tail -50
+```
 
 `status` and `release` are wrapped by an uncommitted `justfile` at the fleet
 root:

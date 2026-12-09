@@ -3,6 +3,7 @@ use std::path::Path;
 use toml_edit::{DocumentMut, Item};
 
 use crate::Error;
+use crate::basic;
 use crate::fleet::Fleet;
 
 pub fn clean_manifest_section(
@@ -21,17 +22,36 @@ pub fn clean_manifest_section(
         let Some(entry) = table.get_mut(&key).and_then(Item::as_table_like_mut) else {
             continue;
         };
+        let form = Fleet::pin_form(entry);
+        tracing::debug!(dependency = %key, form = ?form, "clean: dependency form");
         let Some(path) = entry.get("path").and_then(Item::as_str).map(str::to_string) else {
             continue;
         };
         let Some(dependency) = Fleet::resolve_repo(&fleet.repos, base, &path) else {
+            tracing::debug!(dependency = %key, path = %path, "clean: no sibling found, pass through");
             continue;
         };
         if dependency.name == current {
+            tracing::debug!(dependency = %key, path = %path, "clean: same repo, pass through");
             continue;
         }
         let (is_tag, value) = dependency.tag_or_pushed_rev()?;
         let url = dependency.url.trim_end_matches(".git").to_string();
+        let output_form = if is_tag {
+            Fleet::form_label(&basic::enums::PinForm::Tag(value.clone()))
+        } else {
+            Fleet::form_label(&basic::enums::PinForm::Rev(value.clone()))
+        };
+        tracing::debug!(
+            repo = %current,
+            dependency = %dependency.name,
+            key = %key,
+            from = %path,
+            to = %output_form,
+            sibling = %dependency.dir.display(),
+            sibling_exists = dependency.dir.exists(),
+            "clean dependency"
+        );
         entry.remove("path");
         entry.insert("git", toml_edit::value(url));
         if is_tag {

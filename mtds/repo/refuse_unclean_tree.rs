@@ -9,8 +9,10 @@ pub fn refuse_unclean_tree(repo: &Repo, fleet: &Fleet) -> Result<(), Error> {
             continue;
         }
         if path.ends_with("Cargo.toml") && repo.has_only_fleet_drift(fleet, path)? {
+            tracing::debug!(repo = %repo.name, path, "preflight: fleet-only manifest drift allowed");
             continue;
         }
+        tracing::warn!(repo = %repo.name, path, "preflight refused: dirty tree");
         return Err(Error::Refused(format!(
             "{}: working tree is not clean: {path}",
             repo.name

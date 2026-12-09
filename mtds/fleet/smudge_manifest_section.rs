@@ -19,10 +19,13 @@ pub fn smudge_manifest_section(
         let Some(entry) = table.get_mut(&key).and_then(Item::as_table_like_mut) else {
             continue;
         };
+        let form = Fleet::pin_form(entry);
+        tracing::debug!(dependency = %key, form = ?form, "smudge: dependency form");
         let Some(url) = entry.get("git").and_then(Item::as_str).map(str::to_string) else {
             continue;
         };
         let Some(dependency) = fleet.repos.iter().find(|repo| repo.matches_url(&url)) else {
+            tracing::debug!(dependency = %key, url = %url, "smudge: no sibling found, pass through");
             continue;
         };
         let name = entry
@@ -41,11 +44,26 @@ pub fn smudge_manifest_section(
             continue;
         };
         if !dir.exists() {
+            tracing::debug!(
+                dependency = %dependency.name,
+                sibling = %dir.display(),
+                sibling_exists = false,
+                "smudge: sibling missing, pass through"
+            );
             continue;
         }
         let Some(relative) = pathdiff::diff_paths(dir, base) else {
             continue;
         };
+        tracing::debug!(
+            repo = %dependency.name,
+            dependency = %key,
+            from = ?form,
+            to = %format!("path {}", relative.display()),
+            sibling = %dir.display(),
+            sibling_exists = true,
+            "smudge dependency"
+        );
         entry.remove("git");
         entry.remove("tag");
         entry.remove("rev");

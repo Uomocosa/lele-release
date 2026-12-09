@@ -53,6 +53,13 @@ pub fn plan(
     seeds.extend(behind_reasons.iter().map(|(name, _)| (name.clone(), 0_u64)));
     let affected = fleet.with_transitive_dependents(&seeds);
     let ordered = fleet.dependency_first_order(&affected)?;
+    tracing::debug!(
+        repos = fleet.repos.len(),
+        changed = changed.len(),
+        affected = affected.len(),
+        ordered = ordered.len(),
+        "plan computed"
+    );
     let mut steps = Vec::new();
     for name in ordered {
         let Some(repo) = fleet.repos.iter().find(|repo| repo.name == name) else {
@@ -74,12 +81,20 @@ pub fn plan(
         } else {
             Fleet::bumped(&repo.version, level)
         };
-        steps.push(basic::structs::ReleaseStep {
+        let step = basic::structs::ReleaseStep {
             repo: name,
             current: repo.version.clone(),
             next,
             reason,
-        });
+        };
+        tracing::debug!(
+            repo = %step.repo,
+            current = %step.current,
+            next = %step.next,
+            reason = %step.reason,
+            "plan step"
+        );
+        steps.push(step);
     }
     Ok(steps)
 }

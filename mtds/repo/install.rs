@@ -1,16 +1,40 @@
+use std::time::Instant;
+
 use crate::Error;
+use crate::git::Git;
 use crate::repo::Repo;
 
 pub fn install(repo: &Repo) -> Result<(), Error> {
+    tracing::debug!(repo = %repo.name, "install: just install");
+    let started = Instant::now();
     let output = std::process::Command::new("just")
         .arg("install")
         .current_dir(&repo.dir)
         .output()
-        .map_err(|error| Error::Io {
-            context: format!("{}: cannot run `just install`", repo.name),
-            source: error,
+        .map_err(|error| {
+            tracing::warn!(repo = %repo.name, cwd = %repo.dir.display(), error = %error, "just spawn failed");
+            Error::Io {
+                context: format!("{}: cannot run `just install`", repo.name),
+                source: error,
+            }
         })?;
+    let elapsed_secs = started.elapsed().as_secs_f64();
+    tracing::debug!(
+        repo = %repo.name,
+        cwd = %repo.dir.display(),
+        exit_code = ?output.status.code(),
+        elapsed_secs,
+        "just command"
+    );
     if !output.status.success() {
+        let stderr_tail = Git::stderr_tail(&output.stderr);
+        tracing::warn!(
+            repo = %repo.name,
+            exit_code = ?output.status.code(),
+            elapsed_secs,
+            stderr_tail = %stderr_tail,
+            "install failed"
+        );
         return Err(Error::Refused(format!(
             "{}: `just install` failed\n{}",
             repo.name,

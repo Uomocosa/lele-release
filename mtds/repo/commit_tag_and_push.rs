@@ -14,14 +14,18 @@ pub fn commit_tag_and_push(repo: &Repo, next: &Version, tag: &str) -> Result<(),
             &format!("chore(release): {next}"),
         ],
     )?;
+    tracing::info!(repo = %repo.name, version = %next, "release: commit");
     Git::run(
         &repo.dir,
         &["tag", "-a", tag, "-m", &format!("{} {next}", repo.name)],
     )?;
+    tracing::info!(repo = %repo.name, tag, "release: tag");
     Git::run(
         &repo.dir,
         &["push", "--no-verify", "--atomic", "origin", "main", tag],
-    )
+    )?;
+    tracing::info!(repo = %repo.name, tag, "release: push");
+    Ok(())
 }
 
 #[cfg(test)]

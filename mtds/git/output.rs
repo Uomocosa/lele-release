@@ -1,15 +1,38 @@
 use std::path::Path;
+use std::time::Instant;
 
 use crate::Error;
 use crate::git::Git;
 
 pub fn output(dir: &Path, args: &[&str]) -> Result<String, Error> {
-    let command = Git::command_without_repo_environment(dir, args).output();
-    let output = command.map_err(|error| Error::Io {
-        context: format!("cannot run git in {}", dir.display()),
-        source: error,
-    })?;
+    let started = Instant::now();
+    let output = Git::command_without_repo_environment(dir, args)
+        .output()
+        .map_err(|error| {
+            tracing::warn!(cwd = %dir.display(), ?args, error = %error, "git spawn failed");
+            Error::Io {
+                context: format!("cannot run git in {}", dir.display()),
+                source: error,
+            }
+        })?;
+    let elapsed_secs = started.elapsed().as_secs_f64();
+    tracing::debug!(
+        cwd = %dir.display(),
+        ?args,
+        exit_code = ?output.status.code(),
+        elapsed_secs,
+        "git command"
+    );
     if !output.status.success() {
+        let stderr_tail = Git::stderr_tail(&output.stderr);
+        tracing::warn!(
+            cwd = %dir.display(),
+            ?args,
+            exit_code = ?output.status.code(),
+            elapsed_secs,
+            stderr_tail = %stderr_tail,
+            "git command failed"
+        );
         return Err(Error::Git {
             repo: dir.display().to_string(),
             command: args.join(" "),

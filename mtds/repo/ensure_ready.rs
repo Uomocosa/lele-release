@@ -4,11 +4,15 @@ use crate::git::Git;
 use crate::repo::Repo;
 
 pub fn ensure_ready(repo: &Repo, fleet: &Fleet) -> Result<(), Error> {
+    tracing::debug!(repo = %repo.name, "preflight: start");
     let _ = Git::output(&repo.dir, &["fetch", "--quiet", "origin"]);
+    tracing::debug!(repo = %repo.name, "preflight: gate run");
     repo.run_just_gate()?;
     repo.refuse_unclean_tree(fleet)?;
     let branch = Git::output(&repo.dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    tracing::debug!(repo = %repo.name, branch = %branch, "preflight: branch check");
     if branch != "main" {
+        tracing::warn!(repo = %repo.name, branch = %branch, "preflight refused: branch");
         return Err(Error::Refused(format!(
             "{}: on branch `{branch}`, expected `main`",
             repo.name
@@ -18,20 +22,25 @@ pub fn ensure_ready(repo: &Repo, fleet: &Fleet) -> Result<(), Error> {
         &repo.dir,
         &["rev-list", "--left-right", "--count", "origin/main...HEAD"],
     )?;
+    tracing::debug!(repo = %repo.name, counts = %counts, "preflight: sync count check");
     let mut numbers = counts.split_whitespace();
     let behind = numbers.next().unwrap_or("?");
     let ahead = numbers.next().unwrap_or("?");
     if behind != "0" || ahead != "0" {
+        tracing::warn!(repo = %repo.name, behind, ahead, "preflight refused: not in sync");
         return Err(Error::Refused(format!(
             "{}: not in sync with origin/main (behind {behind}, ahead {ahead})",
             repo.name
         )));
     }
-    repo.latest_tag()?.map_or(Ok(()), |tag| {
+    let latest = repo.latest_tag()?;
+    tracing::debug!(repo = %repo.name, version = %repo.version, ?latest, "preflight: tag/version check");
+    latest.map_or(Ok(()), |tag| {
         let tagged = tag.trim_start_matches('v');
         if tagged == repo.version.to_string() {
             Ok(())
         } else {
+            tracing::warn!(repo = %repo.name, version = %repo.version, tag = %tag, "preflight refused: version mismatch");
             Err(Error::Refused(format!(
                 "{}: manifest version {} does not match tag {tag}",
                 repo.name, repo.version

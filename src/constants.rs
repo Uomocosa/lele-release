@@ -10,3 +10,6 @@ pub const GIT_REPO_LOCATING_ENV_VAR_NAMES: [&str; 8] = [
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_NAMESPACE",
 ];
+
+/// Last lines of a failed command's stderr kept in the log.
+pub const STDERR_TAIL_LINES: usize = 5;

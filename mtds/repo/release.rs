@@ -5,14 +5,21 @@ use crate::repo::Repo;
 
 pub fn release(repo: &Repo, next: &Version) -> Result<(), Error> {
     let tag = format!("v{next}");
+    tracing::info!(repo = %repo.name, version = %next, "release: bump");
     repo.write_version(next)?;
     repo.bump_lock_version(next)?;
+    tracing::debug!(repo = %repo.name, "release: stage and verify");
     repo.stage_version_files()?;
     repo.verify_staged_lock(next)?;
     repo.refuse_lock_drift()?;
+    tracing::info!(repo = %repo.name, tag = %tag, "release: commit, tag, push");
     match repo.commit_tag_and_push(next, &tag) {
-        Ok(()) => repo.refresh_index(),
+        Ok(()) => {
+            tracing::debug!(repo = %repo.name, "release: refresh index");
+            repo.refresh_index()
+        }
         Err(error) => {
+            tracing::warn!(repo = %repo.name, %error, "release: rollback to origin");
             repo.rollback_to_origin(&tag);
             Err(error)
         }

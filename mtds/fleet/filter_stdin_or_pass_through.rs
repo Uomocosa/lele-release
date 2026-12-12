@@ -41,10 +41,13 @@ pub fn filter_stdin_or_pass_through(
             return Ok(());
         };
         let manifest = cwd.join(path);
-        let Ok(fleet) = Fleet::try_from(root) else {
-            tracing::warn!(?mode, ?path, root = %root.display(), "filter: no fleet, pass through");
-            print!("{input}");
-            return Ok(());
+        let fleet = match Fleet::try_from(root) {
+            Ok(fleet) => fleet,
+            Err(error) => {
+                tracing::warn!(?mode, ?path, root = %root.display(), error = %error.with_causes(), "filter: no fleet, pass through");
+                print!("{input}");
+                return Ok(());
+            }
         };
         let is_lock = path.file_name().and_then(|name| name.to_str()) == Some("Cargo.lock");
         let output = match (mode, is_lock) {

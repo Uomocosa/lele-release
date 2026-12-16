@@ -12,9 +12,6 @@ members = ["."]
 # LELECORE002 · File and folder names are snake_case.
 [workspace.rules.lint.snake_case_files]
 
-# LELECORE003 · A `<type>_<method>.rs` file must sit in the same folder as `<type>.rs`.
-[workspace.rules.lint.method_file_co_location]
-
 # LELECORE004 · Unit tests live in the same file as the code (no `tests/` folders under `src/`, no `*_tests.rs`…
 [workspace.rules.lint.test_inline]
 
@@ -31,7 +28,7 @@ members = ["."]
 [workspace.rules.lint.no_positional]
 
 # LELECORE009 · Each hand-written method of an impl block (inherent or trait; `impl Default` and methods listed in…
-[workspace.rules.lint.atomic_delegates]
+[workspace.rules.lint.mtds]
 
 # LELECORE010 · A struct with one field is a tuple newtype deriving `Deref`; two or more fields are named.
 [workspace.rules.lint.single_field_newtype]
@@ -40,13 +37,7 @@ members = ["."]
 [workspace.rules.lint.no_allow_attributes]
 
 # LELECORE012 · `Cargo.toml` has `[lints.clippy]` with `pedantic`/`nursery` denied at priority -1 and the 13…
-[workspace.rules.lint.clippy_config_cargo]
-
-# LELECORE013 · `clippy.toml` sets `allow-unwrap-in-tests`, `allow-expect-in-tests`, `allow-panic-in-tests` and…
-[workspace.rules.lint.clippy_config_clippy]
-
-# LELECORE014 · Every `#[atomic_delegates]` shell has a body at `mtds/<type>/<method>.rs` with `pub fn <method>`…
-[workspace.rules.lint.methods_layout]
+[workspace.rules.lint.clippy_config]
 
 # LELECORE015 · No comments in `src/` or `mtds/`, except `///` doc comments in `constants.rs` and under a `docs`…
 [workspace.rules.lint.no_comments]
@@ -54,29 +45,17 @@ members = ["."]
 # LELECORE016 · A `pub`/`pub(crate)` top-level `fn` in `src/` must be a method of a type: its owner is the first…
 [workspace.rules.lint.no_free_functions]
 
-# LELECORE017 · A `mtds/<type>/<method>.rs` file holds only `use` lines, private `const`s, its delegate body…
-[workspace.rules.lint.methods_are_delegates]
-
 # LELECORE018 · A dunder folder or file (`__basic__/`) is declared `#[path = "__basic__/mod.rs"] mod basic;` under…
 [workspace.rules.lint.dunder_module_name]
 
 # LELECORE019 · A caught error is never stored as text in the crate's own error enum (`map_err`, `impl From`, or a…
-[workspace.rules.lint.no_stringified_errors]
-
-# LELE004 · A method file is a private module: declared with `mod`, never `pub mod` or `pub use`.
-[workspace.rules.lint.method_visibility]
+[workspace.rules.lint.errors]
 
 # LELE005 · A `mod.rs` re-exports only items from its own folder; cross-domain re-exports go in `lib.rs`.
 [workspace.rules.lint.no_cross_domain_reexport]
 
-# LELE011 · No `meters::Meters` paths for crate-root modules: import the type once and write `Meters`.
-[workspace.rules.lint.no_stuttered_path]
-
 # LELE012 · A type does not repeat its folder's name (`freenet::Client`, not `freenet::FreenetClient`).
-[workspace.rules.lint.no_stuttered_type]
-
-# LELE013 · `super::` is allowed only inside `#[cfg(test)]`; production code imports the domain (…
-[workspace.rules.lint.no_super_imports]
+[workspace.rules.lint.no_stutter]
 
 # LELE014 · No getters or setters that only read or write a public field, including through `Ok(..)`/`Some(..)`…
 [workspace.rules.lint.no_trivial_accessors]
@@ -85,10 +64,7 @@ members = ["."]
 [workspace.rules.lint.root_reexport]
 
 # LELE016 · Import the domain, not the item: `use crate::stock;` then `stock::Item`.
-[workspace.rules.lint.domain_import]
-
-# LELE018 · `impl Default` and real constructors are never `#[rustfmt::skip]`.
-[workspace.rules.lint.constructor_no_skip]
+[workspace.rules.lint.imports]
 
 # LELE019 · A constant lives in the nearest `constants.rs` (or `__basic__/constants.rs`) shared by all its…
 [workspace.rules.lint.constants_placement]
@@ -102,38 +78,23 @@ members = ["."]
 # LELE023 · `mod.rs` holds only `mod`/`pub mod` declarations and `pub use` re-exports.
 [workspace.rules.lint.mod_rs_purity]
 
-# LELE025 · `crate::` appears only in `use` items (outside `lib.rs`/`main.rs`).
-[workspace.rules.lint.no_crate_paths]
-
 # LELE026 · No newtype around a collection (`Rooms(Vec<String>)`); wrap the element (`Room(String)`) and use…
 [workspace.rules.lint.no_collection_newtype]
 
 # LELE027 · A type's impls in `src/` follow one order: `impl Default`, constructors (receiver-less fns…
 [workspace.rules.lint.impl_item_order]
 
-# LELE032 · Method shells (empty bodies) are declared in one `#[atomic_delegates]` impl block per…
-[workspace.rules.lint.delegate_macro]
-
 # LELE033 · A `[[boundary]]` folder may not use any path from its `cannot_use` list.
 [workspace.rules.lint.boundary_imports]
 
 # LELE036 · An associated fn that builds `Self` (or `Result<Self, _>`) from exactly one argument is a…
-[workspace.rules.lint.conversion_is_from]
-
-# LELE037 · An associated fn with two or more arguments and no `self` that returns `Self` is named `from_*`;…
-[workspace.rules.lint.constructor_naming]
-
-# LELE040 · An `#[error("…")]` message does not print its own source (the `#[from]`/`#[source]`/`source`…
-[workspace.rules.lint.error_message_omits_source]
+[workspace.rules.lint.constructors]
 
 # LELE041 · Every trait in `src/` lives in `<domain>/__traits__/<trait_snake>.rs` (crate-root traits in…
 [workspace.rules.lint.trait_placement]
 
 # LELE042 · Every `impl Trait for Type` in `src/` lives in the file that defines `Type` when `Type` is a crate…
 [workspace.rules.lint.trait_impl_co_location]
-
-# LELE043 · A trait method listed in `[[inline_trait_methods]]` (trait path plus method names, with a reason)…
-[workspace.rules.lint.inline_trait_methods]
 
 # LELE044 · A `[[flat_dir]]` dir holds only files, no subdirectories.
 [workspace.rules.lint.flat_dir]
@@ -149,9 +110,6 @@ members = ["."]
 
 # LELE048 · A type whose only user (workspace-wide) is one same-crate type lives in that user's file; a…
 [workspace.rules.lint.companion_colocation]
-
-# LELETEST001 · No `#[cfg(test)]` inside `__basic__/` containers.
-[workspace.rules.lint.no_dunder_tests]
 
 # LELETEST004 · No `#[cfg(test)]` in plain-data files (plain structs/enums, pure `mod.rs`/`lib.rs`, `constants.rs`).
 [workspace.rules.lint.no_tests_in_plain_data]
@@ -171,10 +129,6 @@ workspace = true
 
 # LELECORE002 · File and folder names are snake_case.
 [rules.lint.snake_case_files]
-workspace = true
-
-# LELECORE003 · A `<type>_<method>.rs` file must sit in the same folder as `<type>.rs`.
-[rules.lint.method_file_co_location]
 workspace = true
 
 # LELECORE004 · Unit tests live in the same file as the code (no `tests/` folders under `src/`, no `*_tests.rs`…
@@ -198,7 +152,7 @@ workspace = true
 workspace = true
 
 # LELECORE009 · Each hand-written method of an impl block (inherent or trait; `impl Default` and methods listed in…
-[rules.lint.atomic_delegates]
+[rules.lint.mtds]
 workspace = true
 
 # LELECORE010 · A struct with one field is a tuple newtype deriving `Deref`; two or more fields are named.
@@ -210,15 +164,7 @@ workspace = true
 workspace = true
 
 # LELECORE012 · `Cargo.toml` has `[lints.clippy]` with `pedantic`/`nursery` denied at priority -1 and the 13…
-[rules.lint.clippy_config_cargo]
-workspace = true
-
-# LELECORE013 · `clippy.toml` sets `allow-unwrap-in-tests`, `allow-expect-in-tests`, `allow-panic-in-tests` and…
-[rules.lint.clippy_config_clippy]
-workspace = true
-
-# LELECORE014 · Every `#[atomic_delegates]` shell has a body at `mtds/<type>/<method>.rs` with `pub fn <method>`…
-[rules.lint.methods_layout]
+[rules.lint.clippy_config]
 workspace = true
 
 # LELECORE015 · No comments in `src/` or `mtds/`, except `///` doc comments in `constants.rs` and under a `docs`…
@@ -229,36 +175,20 @@ workspace = true
 [rules.lint.no_free_functions]
 workspace = true
 
-# LELECORE017 · A `mtds/<type>/<method>.rs` file holds only `use` lines, private `const`s, its delegate body…
-[rules.lint.methods_are_delegates]
-workspace = true
-
 # LELECORE018 · A dunder folder or file (`__basic__/`) is declared `#[path = "__basic__/mod.rs"] mod basic;` under…
 [rules.lint.dunder_module_name]
 workspace = true
 
 # LELECORE019 · A caught error is never stored as text in the crate's own error enum (`map_err`, `impl From`, or a…
-[rules.lint.no_stringified_errors]
-workspace = true
-
-# LELE004 · A method file is a private module: declared with `mod`, never `pub mod` or `pub use`.
-[rules.lint.method_visibility]
+[rules.lint.errors]
 workspace = true
 
 # LELE005 · A `mod.rs` re-exports only items from its own folder; cross-domain re-exports go in `lib.rs`.
 [rules.lint.no_cross_domain_reexport]
 workspace = true
 
-# LELE011 · No `meters::Meters` paths for crate-root modules: import the type once and write `Meters`.
-[rules.lint.no_stuttered_path]
-workspace = true
-
 # LELE012 · A type does not repeat its folder's name (`freenet::Client`, not `freenet::FreenetClient`).
-[rules.lint.no_stuttered_type]
-workspace = true
-
-# LELE013 · `super::` is allowed only inside `#[cfg(test)]`; production code imports the domain (…
-[rules.lint.no_super_imports]
+[rules.lint.no_stutter]
 workspace = true
 
 # LELE014 · No getters or setters that only read or write a public field, including through `Ok(..)`/`Some(..)`…
@@ -270,11 +200,7 @@ workspace = true
 workspace = true
 
 # LELE016 · Import the domain, not the item: `use crate::stock;` then `stock::Item`.
-[rules.lint.domain_import]
-workspace = true
-
-# LELE018 · `impl Default` and real constructors are never `#[rustfmt::skip]`.
-[rules.lint.constructor_no_skip]
+[rules.lint.imports]
 workspace = true
 
 # LELE019 · A constant lives in the nearest `constants.rs` (or `__basic__/constants.rs`) shared by all its…
@@ -293,10 +219,6 @@ workspace = true
 [rules.lint.mod_rs_purity]
 workspace = true
 
-# LELE025 · `crate::` appears only in `use` items (outside `lib.rs`/`main.rs`).
-[rules.lint.no_crate_paths]
-workspace = true
-
 # LELE026 · No newtype around a collection (`Rooms(Vec<String>)`); wrap the element (`Room(String)`) and use…
 [rules.lint.no_collection_newtype]
 workspace = true
@@ -305,24 +227,12 @@ workspace = true
 [rules.lint.impl_item_order]
 workspace = true
 
-# LELE032 · Method shells (empty bodies) are declared in one `#[atomic_delegates]` impl block per…
-[rules.lint.delegate_macro]
-workspace = true
-
 # LELE033 · A `[[boundary]]` folder may not use any path from its `cannot_use` list.
 [rules.lint.boundary_imports]
 workspace = true
 
 # LELE036 · An associated fn that builds `Self` (or `Result<Self, _>`) from exactly one argument is a…
-[rules.lint.conversion_is_from]
-workspace = true
-
-# LELE037 · An associated fn with two or more arguments and no `self` that returns `Self` is named `from_*`;…
-[rules.lint.constructor_naming]
-workspace = true
-
-# LELE040 · An `#[error("…")]` message does not print its own source (the `#[from]`/`#[source]`/`source`…
-[rules.lint.error_message_omits_source]
+[rules.lint.constructors]
 workspace = true
 
 # LELE041 · Every trait in `src/` lives in `<domain>/__traits__/<trait_snake>.rs` (crate-root traits in…
@@ -331,10 +241,6 @@ workspace = true
 
 # LELE042 · Every `impl Trait for Type` in `src/` lives in the file that defines `Type` when `Type` is a crate…
 [rules.lint.trait_impl_co_location]
-workspace = true
-
-# LELE043 · A trait method listed in `[[inline_trait_methods]]` (trait path plus method names, with a reason)…
-[rules.lint.inline_trait_methods]
 workspace = true
 
 # LELE044 · A `[[flat_dir]]` dir holds only files, no subdirectories.
@@ -355,10 +261,6 @@ workspace = true
 
 # LELE048 · A type whose only user (workspace-wide) is one same-crate type lives in that user's file; a…
 [rules.lint.companion_colocation]
-workspace = true
-
-# LELETEST001 · No `#[cfg(test)]` inside `__basic__/` containers.
-[rules.lint.no_dunder_tests]
 workspace = true
 
 # LELETEST004 · No `#[cfg(test)]` in plain-data files (plain structs/enums, pure `mod.rs`/`lib.rs`, `constants.rs`).
